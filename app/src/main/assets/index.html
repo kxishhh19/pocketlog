@@ -21,7 +21,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .app{max-width:480px;margin:0 auto;padding:18px 20px 120px}
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.02em}
-.logo{width:36px;height:36px;border-radius:11px;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+.logo{width:36px;height:36px;border-radius:11px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink);display:grid;place-items:center}
 .logo.xl svg{width:30px;height:30px}
 .logo svg{width:20px;height:20px}
 .mbtn{display:flex;align-items:center;gap:2px;background:var(--soft);border-radius:999px;padding:4px}
@@ -112,13 +112,13 @@ h2{font-size:15px;font-weight:600;margin:26px 0 12px;letter-spacing:-.01em}
   <header>
     <div class="top"><button class="pf" id="pf" aria-label="Profile"></button>
     <div class="brand">
-      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12M6 9h12M9 4c4 0 6 2 6 5s-2 5-6 5l7 6"/></svg></div>
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V4.5h5a4.25 4.25 0 0 1 0 8.5H8"/></svg></div>
       <span>Pocketlog</span>
     </div></div>
     <div class="mbtn"><button id="pv" aria-label="Previous month">‹</button><button class="lbl" id="ml"></button><button id="nx" aria-label="Next month">›</button></div>
   </header>
   <section class="wallet">
-    <small>Wallet balance</small>
+    <small id="wl" style="cursor:pointer"></small>
     <div class="bal" id="bal"></div>
     <div class="wrow"><div><small>Total added</small><b id="added"></b></div><div><small>Total spent</small><b id="spent"></b></div><button class="add" id="addm">+ Add money</button></div>
   </section>
@@ -136,11 +136,14 @@ const $=s=>document.querySelector(s);
 const p=n=>String(n).padStart(2,"0");
 const iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
 const inr=n=>"₹"+new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(n);
-const hu=(a,r)=>Math.round(140*(1-Math.min(a/r,1)));
-const gr=h=>`linear-gradient(135deg,hsl(${h},80%,52%),hsl(${h+30},90%,68%))`;
+const RED="linear-gradient(135deg,#ff3b30,#ff9a7a)",GRN="linear-gradient(135deg,#16a34a,#7ee8a8)";
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let S={tx:[],pf:{name:"",from:"",av:0,img:"",bd:""},theme:"light",dc:"Food"};
+let S={ac:[],cur:0,pf:{name:"",from:"",av:0,img:"",bd:""},theme:"light",dc:"Food"};
 try{const r=localStorage.getItem("kharcha");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+if(!S.ac.length){S.ac=[{id:1,name:"Personal",tx:S.tx||[]}];S.cur=1}
+delete S.tx;
+const acct=()=>S.ac.find(a=>a.id===S.cur)||S.ac[0];
+Object.defineProperty(S,"tx",{get(){return acct().tx},set(v){acct().tx=v}});
 const save=()=>{try{localStorage.setItem("kharcha",JSON.stringify(S))}catch(e){}};
 const now=new Date();let Y=now.getFullYear(),M=now.getMonth(),armed=null;
 
@@ -155,7 +158,7 @@ function render(){
   const bal=added-spent;
   $("#bal").textContent=(bal<0?"−":"")+inr(Math.abs(bal));$("#bal").className="bal"+(bal<0?" neg":"");
   $("#added").textContent=inr(added);$("#spent").textContent=inr(spent);
-  $("#ml").textContent=MN[M].slice(0,3)+" "+Y;
+  $("#ml").textContent=MN[M].slice(0,3)+" "+Y;$("#wl").textContent="Wallet · "+acct().name+" ▾";
   const pre=Y+"-"+p(M+1);
   const mt=S.tx.filter(t=>t.d.startsWith(pre)).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
   const me=mt.filter(t=>t.k==="exp");
@@ -163,14 +166,14 @@ function render(){
   $("#ms").textContent=inr(ms);$("#mc").textContent=me.length;
   const by={};me.forEach(t=>by[t.c]=(by[t.c]||0)+t.a);
   const ent=Object.entries(by).sort((a,b)=>b[1]-a[1]);
-  $("#cats").innerHTML=ent.length?"<h2>Where it went</h2>"+ent.map(([c,v])=>`<div class="cat"><div class="t"><span>${c}</span><span>${inr(v)}</span></div><div class="bar"><i style="width:${v/ms*100}%;background:${gr(hu(v,Math.max(2000,ent[0][1])))}"></i></div></div>`).join(""):"";
+  $("#cats").innerHTML=ent.length?"<h2>Where it went</h2>"+ent.map(([c,v])=>`<div class="cat"><div class="t"><span>${c}</span><span>${inr(v)}</span></div><div class="bar"><i style="width:${v/ms*100}%;background:${RED}"></i></div></div>`).join(""):"";
   if(!mt.length){$("#list").innerHTML=`<div class="empty">Nothing in ${MN[M]} yet.<br>Add money to your wallet, then log your first expense.</div>`;return}
   const ref=Math.max(500,...me.map(t=>t.a));
   let h="<h2>Activity</h2>",last="";
   mt.forEach(t=>{
     if(t.d!==last){h+=`<div class="day">${dayLabel(t.d)}</div>`;last=t.d}
     const ex=t.k==="exp";
-    h+=`<div class="row"><div class="dot"${ex?` style="background:${gr(hu(t.a,ref))};color:#fff"`:""}>${ex?esc(t.c[0]):"₹"}</div><div class="m"><b>${esc(t.t||(ex?t.c:"Money added"))}</b><span>${ex?t.c:"Wallet"}</span></div><div class="amt"${ex?` style="color:hsl(${hu(t.a,ref)},75%,45%);background:linear-gradient(90deg,hsla(${hu(t.a,ref)},80%,55%,0),hsla(${hu(t.a,ref)},80%,55%,.16));padding:5px 10px;border-radius:999px"`:""}>${ex?"−":"+"}${inr(t.a)}</div><button class="x${armed===t.id?" arm":""}" data-id="${t.id}" aria-label="Delete">${armed===t.id?"Delete?":"✕"}</button></div>`;
+    h+=`<div class="row"><div class="dot" style="background:${ex?RED:GRN};color:#fff">${ex?esc(t.c[0]):"+"}</div><div class="m"><b>${esc(t.t||(ex?t.c:"Money added"))}</b><span>${ex?t.c:"Wallet"}</span></div><div class="amt" style="color:${ex?"#e5362b":"#16a34a"};background:linear-gradient(90deg,${ex?"rgba(255,59,48,0)":"rgba(34,197,94,0)"},${ex?"rgba(255,59,48,.14)":"rgba(34,197,94,.16)"});padding:5px 10px;border-radius:999px">${ex?"−":"+"}${inr(t.a)}</div><button class="x${armed===t.id?" arm":""}" data-id="${t.id}" aria-label="Delete">${armed===t.id?"Delete?":"✕"}</button></div>`;
   });
   $("#list").innerHTML=h;
 }
@@ -227,11 +230,12 @@ function theme(){document.documentElement.dataset.theme=S.theme;try{window.Andro
 
 function menu(){const p=S.pf;
   sheet(`<div class="who"><div class="pf lg">${avHtml(p)}</div><div><b>${esc(p.name||"Your name")}</b>${p.from?`<span class="tag">From ${esc(p.from)}</span>`:""}</div></div>
+  <button class="mi" id="m0">Accounts<span>${esc(acct().name)} ›</span></button>
   <button class="mi" id="m1">Edit profile<span>›</span></button>
   <div class="mi">Theme<div class="seg"><button data-t="light" class="${S.theme!=="dark"?"on":""}">Light</button><button data-t="dark" class="${S.theme==="dark"?"on":""}">Dark</button></div></div>
   <button class="mi" id="m2">Settings<span>›</span></button>
   <button class="mi" id="m3">About<span>›</span></button>`);
-  $("#m1").onclick=editP;$("#m2").onclick=sett;$("#m3").onclick=about;
+  $("#m0").onclick=accts;$("#m1").onclick=editP;$("#m2").onclick=sett;$("#m3").onclick=about;
   document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{S.theme=b.dataset.t;save();theme();menu()});
 }
 $("#pf").onclick=menu;
@@ -264,7 +268,7 @@ function sett(){let arm=0;
     <div class="lab">Default category for new expenses</div>
     <div class="chips">${CATS.map(c=>`<button class="chip${S.dc===c?" on":""}" data-c="${c}">${c}</button>`).join("")}</div>
     <div class="lab">Data</div>
-    <button class="mi" id="cl" style="color:#d93025">${arm?"Tap again to erase everything":"Erase all expenses and wallet money"}</button>
+    <button class="mi" id="cl" style="color:#d93025">${arm?"Tap again to erase everything":"Erase this account's expenses and wallet money"}</button>
     <div class="lab">Currency is fixed to Indian rupee (₹).</div>`);
     $("#bk").onclick=menu;
     document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{S.dc=b.dataset.c;save();draw()});
@@ -275,11 +279,27 @@ function sett(){let arm=0;
 
 function about(){
   sheet(`<button class="back" id="bk">‹ Back</button><h3>About</h3>
-  <div class="who"><div class="logo xl" style="width:56px;height:56px;border-radius:17px">${document.querySelector(".logo").innerHTML}</div><div><b>Pocketlog</b><span class="tag">Version 1.0</span></div></div>
+  <div class="who"><div class="logo xl" style="width:56px;height:56px;border-radius:17px">${document.querySelector(".logo").innerHTML}</div><div><b>Pocketlog</b><span class="tag">Version 1.1</span></div></div>
   <p style="color:var(--mut);font-size:14px;line-height:1.6;margin:8px 0 0">A minimal expense tracker in Indian rupees. Add money to your wallet, log where you spend, and see what is left. Your data stays on this device.</p>`);
   $("#bk").onclick=menu;
 }
 
+function accts(){let arm=0;
+  const draw=()=>{
+    sheet(`<button class="back" id="bk">‹ Back</button><h3>Accounts</h3>
+    <div class="lab">Each person has their own wallet and expenses. Tap a name to switch.</div>
+    ${S.ac.map(a=>`<div class="mi" style="padding:8px 4px"><button data-a="${a.id}" style="flex:1;text-align:left;padding:8px 0;font-weight:${a.id===S.cur?700:500}">${esc(a.name)}${a.id===S.cur?" ✓":""}</button>${S.ac.length>1?`<button class="x${arm===a.id?" arm":""}" data-d="${a.id}">${arm===a.id?"Delete?":"✕"}</button>`:""}</div>`).join("")}
+    <div class="lab" style="margin-top:18px">Add a person</div>
+    <input class="fld" id="an" maxlength="24" placeholder="Name, e.g. Mom, Rahul">
+    <button class="save" id="aa">Add account</button>`);
+    $("#bk").onclick=menu;
+    document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{S.cur=+b.dataset.a;save();render();close()});
+    document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const id=+b.dataset.d;if(arm===id){S.ac=S.ac.filter(a=>a.id!==id);if(S.cur===id)S.cur=S.ac[0].id;arm=0;save();render();draw()}else{arm=id;draw()}});
+    $("#aa").onclick=()=>{const n=$("#an").value.trim();if(!n)return;const id=Date.now();S.ac.push({id,name:n,tx:[]});S.cur=id;save();render();close()};
+  };
+  draw();
+}
+$("#wl").onclick=accts;
 theme();hdr();render();
 </script>
 </body>
